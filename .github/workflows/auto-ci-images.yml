@@ -49,7 +49,6 @@ on:
         required: false
         default: ""
         type: string
-
   workflow_call:
     inputs:
       operation:
@@ -117,7 +116,7 @@ jobs:
           echo "Build plan: ${matrix}"
 
   build-and-push:
-    if: ${{ inputs.operation == 'build' }}
+    if: ${{ (inputs.operation || 'build') == 'build' }}
     needs: resolve-build
     runs-on: ubuntu-24.04
     strategy:
