@@ -1,7 +1,7 @@
 name: Generate Matrix oss-build
 
 env:
-  DEFAULT_RPM_IMAGE: ghcr.io/vados-dev/nginx-custom-builder/centos-10:lts
+  DEFAULT_RPM_IMAGE: "ghcr.io/vados-dev/nginx-custom-builder/centos-10:lts"
 
 on:
   workflow_dispatch:
