@@ -217,7 +217,7 @@ jobs:
     needs: detect
     uses: ./.github/workflows/auto-ci-images.yml
     with:
-      base_image: ${{ inputs.build_os == 'centos-10' && 'quay.io/centos/centos:stream10' || (inputs.build_os == 'almalinux-10' && 'quay.io/almalinux/almalinux:10' || 'all') }}
+      base_image: ${{ inputs.build_os == 'centos-10' && 'quay.io/centos/centos:stream10' || (inputs.build_os == 'almalinux-10' && 'quay.io/almalinuxorg/almalinux:10' || 'all') }}
     permissions:
       contents: read
       packages: write
