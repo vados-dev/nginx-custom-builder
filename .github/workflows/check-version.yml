@@ -421,6 +421,7 @@ jobs:
           find rpm/SRPMS -type f -iname '*debug*.rpm' -print -delete || true
           echo "Remaining:"
           find rpm/RPMS rpm/SRPMS -type f -name '*.rpm' -printf '%f\n' | sort
+        continue-on-error: true
 
       - name: Import GPG key
         if: ${{ env.RPM_GPG_PRIVATE_KEY != '' }}
