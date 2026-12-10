@@ -52,7 +52,7 @@ on:
     inputs:
       target_os:
         required: false
-        default: "centos"
+        default: "redhat"
         type: string
       nginx_channel:
         required: false
@@ -64,11 +64,11 @@ on:
         type: string
       custom_modules:
         required: false
-        default: "markdown-filter error-page-inherit include-server"
+        default: "geoip2 acme njs markdown-filter error-page-inherit include-server"
         type: string
       show_available_modules:
         required: false
-        default: true
+        default: false
         type: boolean
       debug_mode:
         required: false
