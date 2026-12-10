@@ -406,6 +406,22 @@ jobs:
           set -euo pipefail
           bash scripts/build-pkg-oss.sh
 
+      - name: Remove debug packages
+        shell: bash
+        env:
+          DROP_DEBUG: ${{ github.event_name == 'workflow_dispatch' && inputs.disable_debug_packages || 'true' }}
+        run: |
+          set -euo pipefail
+          if [[ "${DROP_DEBUG}" != "true" ]]; then
+            echo "debug packages kept as requested"
+            exit 0
+          fi
+          echo "Removing debuginfo/debugsource packages:"
+          find rpm/RPMS -type f \( -iname '*debuginfo*.rpm' -o -iname '*debugsource*.rpm' \) -print -delete
+          find rpm/SRPMS -type f -iname '*debug*.rpm' -print -delete || true
+          echo "Remaining:"
+          find rpm/RPMS rpm/SRPMS -type f -name '*.rpm' -printf '%f\n' | sort
+
       - name: Import GPG key
         if: ${{ env.RPM_GPG_PRIVATE_KEY != '' }}
         id: import_gpg
