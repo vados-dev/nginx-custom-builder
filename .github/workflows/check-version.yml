@@ -280,6 +280,7 @@ jobs:
     needs:
       - detect
       - resolve-targets
+      - refresh-ci-images
     runs-on: ubuntu-latest
     env:
       GITHUB_TOKEN: ${{ secrets.amsternl != '' && secrets.amsternl || github.token }}
