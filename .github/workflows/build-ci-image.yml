@@ -154,9 +154,12 @@ jobs:
           platforms: ${{ inputs.build_platforms }}
           push: true
           tags: |
-            ${{ steps.meta.outputs.tags }}
-          annotations: ${{ steps.meta.outputs.annotations }}           
-
+            ${{ steps.meta.outputs.image_ref }}
+            ${{ steps.meta.outputs.image_ref_sha }}
+#            ${{ steps.meta.outputs.tags }}
+          annotations: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+#          annotations: ${{ steps.meta.outputs.annotations }}           
 #                      ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha_tag }}
 
 #          meta-images: ${CI_IMAGE_NAME}
@@ -225,7 +228,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.amsternl != '' && secrets.amsternl || github.token }}
           DELETE_TAGS: ${{ inputs.delete_tags }}
-          image_ci: ${{ steps.meta.outputs.image }}
+          image_ci: ${{ inputs.image_name }}
+#          image_ci: ${{ steps.meta.outputs.image }}
         run: |
           set -euo pipefail
           if [[ -z "${DELETE_TAGS// }" ]]; then
