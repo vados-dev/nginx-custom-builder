@@ -172,17 +172,6 @@ jobs:
           echo >> "${GITHUB_OUTPUT}"
           echo "${delim2}" >> "${GITHUB_OUTPUT}"
 
-#      - name: Commit version state
-#        if: ${{ steps.detect.outputs.state_changed == 'true' }}
-#        shell: bash
-#        run: |
-#          set -euo pipefail
-#          git config user.name "github-actions[bot]"
-#          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-#          git add .github/version-state/
-#          git diff --cached --quiet || git commit -m "ci: update nginx version state"
-#          git push
-
       - name: Telegram notify updates
         if: ${{ steps.detect.outputs.changed_any == 'true' && env.NOTIFY_ON_UPDATE == 'true' }}
         shell: bash
@@ -226,7 +215,7 @@ jobs:
   refresh-ci-images:
     if: ${{ needs.detect.outputs.modules_changed_any == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force_build == true) }}
     needs: detect
-    uses: ./.github/workflows/build-ci-image.yml
+    uses: ./.github/workflows/auto-ci-images.yml
     with:
       base_image: ${{ inputs.build_os == 'centos-10' && 'quay.io/centos/centos:stream10' || (inputs.build_os == 'almalinux-10' && 'quay.io/almalinux/almalinux:10' || 'all') }}
     permissions:
