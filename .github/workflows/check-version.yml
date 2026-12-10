@@ -251,7 +251,6 @@ jobs:
           CHANNELS_JSON: ${{ needs.detect.outputs.channels_json }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_BUILD_OS: ${{ github.event_name == 'workflow_dispatch' && inputs.build_os || 'all' }}
-          CI_BASE_IMAGE: ${{ github.event_name == 'workflow_dispatch' || '' }}
         run: |
           set -euo pipefail
 
@@ -259,10 +258,7 @@ jobs:
           if [[ "${EVENT_NAME}" == "workflow_dispatch" && "${INPUT_BUILD_OS}" != "all" ]]; then
             enabled_targets="$(jq -c --arg id "${INPUT_BUILD_OS}" '[.targets[] | select(.id == $id and .enabled == true)]' config/targets.json)"
           fi
-          if [[ "${EVENT_NAME}" == "workflow_dispatch" && -n "${CI_BASE_IMAGE}" && "${INPUT_BUILD_OS}" != "all" ]]; then
-            enabled_targets="$(jq -c --arg img "${CI_BASE_IMAGE}" --arg id "${INPUT_BUILD_OS}" \
-              '[.targets[] | select(.id == $id and .enabled == true) | .container_image = $img]' <<< "${enabled_targets}")"
-          fi
+
           channels="$(jq -c '.include // []' <<< "${CHANNELS_JSON}")"
 
           build_matrix="$(jq -nc --argjson targets "${enabled_targets}" --argjson channels "${channels}" '
