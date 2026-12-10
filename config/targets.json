@@ -12,14 +12,14 @@
       "rpm_repo_release": "10"
     },
     {
-      "id": "almalinux-9",
+      "id": "almalinux-10",
       "enabled": false,
       "container_image": "almalinux-10:lts",
       "package_format": "rpm",
       "pkg_oss_make_dir": "rpm/SPECS",
       "pkg_oss_make_target": "all",
       "rpm_repo_os": "almalinux",
-      "rpm_repo_release": "9"
+      "rpm_repo_release": "10"
     }
   ]
 }
