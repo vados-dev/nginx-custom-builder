@@ -1,5 +1,8 @@
 name: Generate Matrix oss-build
 
+permissions:
+  contents: write
+
 env:
   DEFAULT_BASE_IMAGE: "ghcr.io/vados-dev/nginx-custom-builder/centos-10:lts"
 
