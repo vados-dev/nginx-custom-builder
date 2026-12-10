@@ -59,8 +59,7 @@ jobs:
     steps:
       - name: Resolve base image matrix
         id: mk
-        shell: bash
-        run: |
+        shell: bash        run: |
           set -euo pipefail
           map_image_name() {
             case "$1" in
@@ -71,23 +70,27 @@ jobs:
           }
 
           if [[ "${{ inputs.base_image }}" == "all" ]]; then
-            matrix="$(jq -nc '[
-              {base_image: "quay.io/centos/centos:stream10",    image_name: "centos-10"},
-              {base_image: "quay.io/almalinux/almalinux:10",    image_name: "almalinux-10"}
-            ]')"
+            matrix="$(jq -nc '{include: [
+              {base_image: "quay.io/centos/centos:stream10", image_name: "centos-10"},
+              {base_image: "quay.io/almalinux/almalinux:10", image_name: "almalinux-10"}
+            ]}')"
           else
             base="${{ inputs.base_image }}"
             name="$(map_image_name "${base}")"
-            if [[ -n "${{ inputs.image_name }}" && "${{ inputs.image_name }}" != "${name}" ]]; then
-              name="${{ inputs.image_name }}"     # ручное переопределение
+            override="${{ inputs.image_name }}"
+            if [[ -n "${override}" && "${override}" != "${name}" ]]; then
+              name="${override}"
+            fi
+            if [[ -z "${name}" ]]; then
+              echo "Cannot derive image name from base image: ${base}" >&2
+              exit 1
             fi
             matrix="$(jq -nc --arg b "${base}" --arg n "${name}" \
-              '[{base_image: $b, image_name: $n}]')"
+              '{include: [{base_image: $b, image_name: $n}]}')"
           fi
 
           echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
           echo "Build plan: ${matrix}"
-
 
   build-and-push:
     if: ${{ (inputs.operation || 'build') == 'build' }}
