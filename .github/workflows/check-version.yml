@@ -224,6 +224,16 @@ jobs:
           path: .github/version-state/
           if-no-files-found: error
 
+  refresh-ci-images:
+    if: ${{ needs.detect.outputs.modules_changed_any == 'true' }}
+    needs: detect
+    uses: ./.github/workflows/build-ci-image.yml
+    with:
+      base_image: all
+    permissions:
+      contents: read
+      packages: write
+
   resolve-targets:
     if: ${{ needs.detect.outputs.changed_any == 'true' }}
     needs: detect
