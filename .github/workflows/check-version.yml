@@ -11,13 +11,13 @@ env:
   NOTIFY_ON_RESULT: false
 
 on:
-  push:
-   branches:
-     - oss-build
-   paths:
-     - .github/version-state/*.txt
-     - .github/workflows/*
-     - config/*.json
+#  push:
+#   branches:
+#     - oss-build
+#   paths:
+#     - .github/version-state/*.txt
+#     - .github/workflows/*
+#     - config/*.json
      
   schedule:
     - cron: "17 * * 3 1"
