@@ -224,14 +224,15 @@ jobs:
           if-no-files-found: error
 
   refresh-ci-images:
-    if: ${{ needs.detect.outputs.modules_changed_any == 'true' }}
+    if: ${{ needs.detect.outputs.modules_changed_any == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force_build == true) }}
     needs: detect
-    uses: ./.github/workflows/auto-ci-images.yml
+    uses: ./.github/workflows/build-ci-image.yml
     with:
-      base_image: all
+      base_image: ${{ inputs.build_os == 'centos-10' && 'quay.io/centos/centos:stream10' || (inputs.build_os == 'almalinux-10' && 'quay.io/almalinux/almalinux:10' || 'all') }}
     permissions:
       contents: read
       packages: write
+
 
   resolve-targets:
     if: ${{ needs.detect.outputs.changed_any == 'true' }}
