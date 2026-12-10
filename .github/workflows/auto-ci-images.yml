@@ -1,0 +1,357 @@
+name: Auto Build CI Images
+
+permissions:
+  contents: read
+  packages: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Operation"
+        required: true
+        default: "build"
+        type: choice
+        options:
+          - build
+          - delete
+      dockerfile:
+        description: "Dockerfile in location docker/ci-images/"
+        required: true
+        default: "Dockerfile.rpm"
+        type: string
+      base_image:
+        description: "Base image"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - quay.io/centos/centos:stream10
+          - quay.io/almalinux/almalinux:10
+      build_platforms:
+        description: "Platforms (e.g. linux/amd64,linux/arm64)"
+        required: true
+        default: "linux/amd64"
+        type: string
+      image_name:
+        description: "Override image name (single build only)"
+        required: false
+        default: ""
+        type: string
+      width_otel:
+        description: "Install dependencies for otel module"
+        required: true
+        default: true
+        type: boolean
+      delete_tags:
+        description: "Delete mode: space/comma separated tags"
+        required: false
+        default: ""
+        type: string
+
+  workflow_call:
+    inputs:
+      operation:
+        required: false
+        default: "build"
+        type: string
+      base_image:
+        required: false
+        default: "all"
+        type: string
+      dockerfile:
+        required: false
+        default: "Dockerfile.rpm"
+        type: string
+      build_platforms:
+        required: false
+        default: "linux/amd64"
+        type: string
+      width_otel:
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  resolve-build:
+    if: ${{ inputs.operation == 'build' }}
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.mk.outputs.matrix }}
+    steps:
+      - name: Resolve base image matrix
+        id: mk
+        shell: bash
+        run: |
+          set -euo pipefail
+          map_image_name() {
+            case "$1" in
+              *centos:stream10*)  echo "centos-10" ;;
+              *almalinux:10*)     echo "almalinux-10" ;;
+              *)                  echo "" ;;
+            esac
+          }
+
+          if [[ "${{ inputs.base_image }}" == "all" ]]; then
+            matrix="$(jq -nc '[
+              {base_image: "quay.io/centos/centos:stream10", image_name: "centos-10"},
+              {base_image: "quay.io/almalinux/almalinux:10", image_name: "almalinux-10"}
+            ]')"
+          else
+            base="${{ inputs.base_image }}"
+            name="$(map_image_name "${base}")"
+            override="${{ inputs.image_name }}"
+            if [[ -n "${override}" && "${override}" != "${name}" ]]; then
+              name="${override}"
+            fi
+            if [[ -z "${name}" ]]; then
+              echo "Cannot derive image name from base image: ${base}" >&2
+              exit 1
+            fi
+            matrix="$(jq -nc --arg b "${base}" --arg n "${name}" \
+              '[{base_image: $b, image_name: $n}]')"
+          fi
+
+          echo "matrix=${matrix}" >> "${GITHUB_OUTPUT}"
+          echo "Build plan: ${matrix}"
+
+  build-and-push:
+    if: ${{ inputs.operation == 'build' }}
+    needs: resolve-build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.resolve-build.outputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set image metadata
+        id: meta
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_IMAGE_NAME: ${{ matrix.image_name }}
+          CI_IMAGE_VER: ${{ vars.CI_IMAGE_VER || '' }}
+        run: |
+          set -euo pipefail
+          repo_lc="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          image="ghcr.io/${repo_lc}/${CI_IMAGE_NAME}"
+
+          next_tag() {
+            local t="$1" major minor patch
+            major="${t#v}"; major="${major%%.*}"
+            minor="${t#v${major}.}"; minor="${minor%%.*}"
+            patch="${t##*.}"
+            if (( patch < 99 )); then
+              patch=$((patch + 1))
+            elif (( minor < 99 )); then
+              minor=$((minor + 1)); patch=0
+            elif (( major < 99 )); then
+              major=$((major + 1)); minor=0; patch=0
+            else
+              echo "Tag range exhausted at ${t}" >&2
+              return 1
+            fi
+            printf 'v%d.%d.%d\n' "${major}" "${minor}" "${patch}"
+          }
+
+          base_numeric_tag="$(sed -E 's/^(v[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}).*/\1/' <<< "${CI_IMAGE_VER}")"
+          if [[ ! "${base_numeric_tag}" =~ ^v[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}$ ]]; then
+            base_numeric_tag="v0.0.0"
+          fi
+
+          owner_lc="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          repo_name="${GITHUB_REPOSITORY#*/}"
+          package_name="${repo_name}/${CI_IMAGE_NAME}"
+          package_name_enc="${package_name//\//%2F}"
+          tags_json="$(gh api -H "Accept: application/vnd.github+json" \
+            "/users/${owner_lc}/packages/container/${package_name_enc}/versions?per_page=100" 2>/dev/null || echo '[]')"
+          latest_registry_numeric_tag="$(
+            jq -r '
+              [ .[]? | (.metadata.container.tags // [])[]
+                | capture("^(?<n>v[0-9]{1,2}\\.[0-9]{1,2}\\.[0-9]{1,2})").n
+              ] | unique | .[]
+            ' <<< "${tags_json}" 2>/dev/null | sort -V | tail -n1
+          )"
+          if [[ "${latest_registry_numeric_tag:-}" =~ ^v[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}$ ]]; then
+            highest_numeric_tag="$(printf '%s\n%s\n' "${base_numeric_tag}" "${latest_registry_numeric_tag}" | sort -V | tail -n1)"
+          else
+            highest_numeric_tag="${base_numeric_tag}"
+          fi
+
+          tag="$(next_tag "${highest_numeric_tag}")"
+          tag_sanitized="$(echo "${tag}" | tr '/:@ ' '-' | tr -cd 'a-zA-Z0-9._-')"
+          echo "image=${image}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${tag_sanitized}" >> "${GITHUB_OUTPUT}"
+          echo "sha_tag=sha-${GITHUB_SHA::12}" >> "${GITHUB_OUTPUT}"
+          echo "image_ref=${image}:${tag_sanitized}" >> "${GITHUB_OUTPUT}"
+          echo "image_ref_sha=${image}:sha-${GITHUB_SHA::12}" >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          build-contexts: |
+            imagefile=docker-image://${{ matrix.base_image }}
+          build-args: |
+            WIDTH_OTEL=${{ inputs.width_otel }}
+          context: .
+          file: docker/ci-images/${{ inputs.dockerfile }}
+          platforms: ${{ inputs.build_platforms }}
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image_ref }}
+            ${{ steps.meta.outputs.image_ref_sha }}
+          annotations: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+
+      - name: Push latest/lts tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            -t "${{ steps.meta.outputs.image }}:latest" \
+            -t "${{ steps.meta.outputs.image }}:lts" \
+            "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha_tag }}"
+
+      - name: Save image metadata artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "ci-image-${{ matrix.image_name }}.env" <<EOF
+          CI_IMAGE=${{ steps.meta.outputs.image }}
+          CI_IMAGE_TAG=${{ steps.meta.outputs.tag }}
+          CI_IMAGE_SHA_TAG=${{ steps.meta.outputs.sha_tag }}
+          CI_IMAGE_REF=${{ steps.meta.outputs.image_ref }}
+          CI_IMAGE_REF_SHA=${{ steps.meta.outputs.image_ref_sha }}
+          EOF
+
+      - name: Upload image metadata artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-image-metadata-${{ matrix.image_name }}
+          path: ci-image-${{ matrix.image_name }}.env
+          if-no-files-found: error
+
+      - name: Write summary
+        shell: bash
+        run: |
+          {
+            echo "### CI image metadata (${{ matrix.image_name }})"
+            echo
+            echo "- base image: \`${{ matrix.base_image }}\`"
+            echo "- image: \`${{ steps.meta.outputs.image }}\`"
+            echo "- tag: \`${{ steps.meta.outputs.tag }}\`"
+            echo "- sha tag: \`${{ steps.meta.outputs.sha_tag }}\`"
+            echo "- image ref: \`${{ steps.meta.outputs.image_ref }}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  prune-images:
+    if: ${{ inputs.operation == 'build' }}
+    needs: [resolve-build, build-and-push]
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.resolve-build.outputs.matrix) }}
+    steps:
+      - name: Prune old image versions
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_NEWEST: "3"
+        run: |
+          set -euo pipefail
+          owner_lc="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          repo_name="${GITHUB_REPOSITORY#*/}"
+          package_name="${repo_name}/${{ matrix.image_name }}"
+          package_name_enc="${package_name//\//%2F}"
+
+          versions_json="$(gh api --paginate -H "Accept: application/vnd.github+json" \
+            "/users/${owner_lc}/packages/container/${package_name_enc}/versions")"
+
+          list="$(jq -r --argjson keep "${KEEP_NEWEST}" '
+            [.[] | {
+              id: .id,
+              created: .created_at,
+              tags: ((.metadata.container.tags // []) | join(",")),
+              protected: (
+                ((.metadata.container.tags // []) | any(. == "latest" or . == "lts" or test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))
+              )
+            }]
+            | sort_by(.created) | reverse
+            | to_entries[]
+            | select(.value.protected or .key < $keep)
+            | .value.id
+          ' <<< "${versions_json}")"
+
+          keep_ids="$(sort -u <<< "${list}")"
+
+          deleted=0; kept=0
+          for id in $(jq -r '.[].id' <<< "${versions_json}"); do
+            if grep -qx "${id}" <<< "${keep_ids}"; then
+              kept=$((kept + 1)); continue
+            fi
+            echo "Deleting version ${id}"
+            gh api -X DELETE -H "Accept: application/vnd.github+json" \
+              "/users/${owner_lc}/packages/container/${package_name_enc}/versions/${id}"
+            deleted=$((deleted + 1))
+          done
+
+          echo "Prune ${package_name}: kept ${kept}, deleted ${deleted}"
+
+  delete-image-tags:
+    if: ${{ inputs.operation == 'delete' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Delete requested tags from GHCR package(s)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.amsternl != '' && secrets.amsternl || github.token }}
+          DELETE_TAGS: ${{ inputs.delete_tags }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${DELETE_TAGS// }" ]]; then
+            echo "delete_tags is empty" >&2
+            exit 1
+          fi
+
+          owner_lc="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          repo_name="${GITHUB_REPOSITORY#*/}"
+
+          if [[ "${{ inputs.image_name }}" == "all" || -z "${{ inputs.image_name }}" ]]; then
+            image_list="centos-10 almalinux-10"
+          else
+            image_list="${{ inputs.image_name }}"
+          fi
+
+          tags="$(echo "${DELETE_TAGS}" | tr ',' ' ' | xargs -n1 | sed '/^$/d' | sort -u)"
+
+          for image_ci in ${image_list}; do
+            package_name="${repo_name}/${image_ci}"
+            package_name_enc="${package_name//\//%2F}"
+            versions_json="$(gh api -H "Accept: application/vnd.github+json" \
+              "/users/${owner_lc}/packages/container/${package_name_enc}/versions?per_page=100")"
+            for tag in ${tags}; do
+              ids="$(jq -r --arg t "${tag}" '.[] | select((.metadata.container.tags // []) | index($t)) | .id' <<< "${versions_json}")"
+              if [[ -z "${ids}" ]]; then
+                echo "Tag not found in ${image_ci}: ${tag}"
+                continue
+              fi
+              for id in ${ids}; do
+                echo "Deleting ${image_ci}:${tag} via version id ${id}"
+                gh api -X DELETE -H "Accept: application/vnd.github+json" \
+                  "/users/${owner_lc}/packages/container/${package_name_enc}/versions/${id}"
+              done
+            done
+          done
