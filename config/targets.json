@@ -4,7 +4,7 @@
     {
       "id": "centos-10",
       "enabled": true,
-      "container_image": "centos-10:lts",
+      "container_image": "ghcr.io/vados-dev/nginx-custom-builder/centos-10:lts",
       "package_format": "rpm",
       "pkg_oss_make_dir": "rpm/SPECS",
       "pkg_oss_make_target": "all",
@@ -13,8 +13,8 @@
     },
     {
       "id": "almalinux-10",
-      "enabled": false,
-      "container_image": "almalinux-10:lts",
+      "enabled": true,
+      "container_image": "ghcr.io/vados-dev/nginx-custom-builder/almalinux-10:lts",
       "package_format": "rpm",
       "pkg_oss_make_dir": "rpm/SPECS",
       "pkg_oss_make_target": "all",
