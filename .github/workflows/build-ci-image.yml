@@ -59,7 +59,8 @@ jobs:
     steps:
       - name: Resolve base image matrix
         id: mk
-        shell: bash        run: |
+        shell: bash
+        run: |
           set -euo pipefail
           map_image_name() {
             case "$1" in
