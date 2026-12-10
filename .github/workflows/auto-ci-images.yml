@@ -28,7 +28,7 @@ on:
         options:
           - all
           - quay.io/centos/centos:stream10
-          - quay.io/almalinux/almalinux:10
+          - quay.io/almalinuxorg/almalinux:10
       build_platforms:
         description: "Platforms (e.g. linux/amd64,linux/arm64)"
         required: true
@@ -91,7 +91,6 @@ jobs:
               *)                  echo "" ;;
             esac
           }
-
 
           if [[ "${{ inputs.base_image }}" == "all" ]]; then
             matrix="$(jq -nc '{include: [
