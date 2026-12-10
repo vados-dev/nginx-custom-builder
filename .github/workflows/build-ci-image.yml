@@ -70,7 +70,6 @@ jobs:
             esac
           }
 
-
           if [[ "${{ inputs.base_image }}" == "all" ]]; then
             matrix="$(jq -nc '{include: [
               {base_image: "quay.io/centos/centos:stream10", image_name: "centos-10"},
