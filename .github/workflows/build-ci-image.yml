@@ -90,7 +90,7 @@ jobs:
 
 
   build-and-push:
-    if: ${{ inputs.operation == 'build' }}
+    if: ${{ (inputs.operation || 'build') == 'build' }}
     needs: resolve-build
     runs-on: ubuntu-24.04
     outputs:
