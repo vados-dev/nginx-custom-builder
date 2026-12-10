@@ -8,6 +8,8 @@
   ],
   "quickLinks": [
     { "href": "./repo/centos/10/mainline/x86_64/", "text": "DNF mainline (CentOS 10 x86_64)" },
-    { "href": "./repo/centos/10/stable/x86_64/", "text": "DNF stable (CentOS 10 x86_64)" }
+    { "href": "./repo/centos/10/stable/x86_64/", "text": "DNF stable (CentOS 10 x86_64)" },
+    { "href": "./repo/almalinux/10/mainline/x86_64/", "text": "DNF mainline (Almalinux 10 x86_64)" },
+    { "href": "./repo/almalinux/10/stable/x86_64/", "text": "DNF stable (Almalinux 10 x86_64)" }
   ]
 }
