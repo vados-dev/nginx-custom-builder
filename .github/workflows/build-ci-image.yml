@@ -70,10 +70,11 @@ jobs:
             esac
           }
 
+
           if [[ "${{ inputs.base_image }}" == "all" ]]; then
             matrix="$(jq -nc '{include: [
               {base_image: "quay.io/centos/centos:stream10", image_name: "centos-10"},
-              {base_image: "quay.io/almalinux/almalinux:10", image_name: "almalinux-10"}
+              {base_image: "quay.io/almalinuxorg/almalinux:10", image_name: "almalinux-10"}
             ]}')"
           else
             base="${{ inputs.base_image }}"
