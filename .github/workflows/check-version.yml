@@ -35,7 +35,7 @@ on:
         required: true
         default: "centos-10"
         type: choice
-        options: [all, centos-10, almalinux-9]
+        options: [all, centos-10, almalinux-10]
       force_build:
         description: "Build even if no updates detected"
         required: true
