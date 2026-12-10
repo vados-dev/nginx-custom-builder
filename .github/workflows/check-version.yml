@@ -226,7 +226,7 @@ jobs:
   refresh-ci-images:
     if: ${{ needs.detect.outputs.modules_changed_any == 'true' }}
     needs: detect
-    uses: ./.github/workflows/auto-ci-image.yml
+    uses: ./.github/workflows/auto-ci-images.yml
     with:
       base_image: all
     permissions:
