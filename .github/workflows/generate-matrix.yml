@@ -3,9 +3,6 @@ name: Generate Matrix oss-build
 permissions:
   contents: write
 
-env:
-  DEFAULT_BASE_IMAGE: "ghcr.io/vados-dev/nginx-custom-builder/centos-10:lts"
-
 on:
   workflow_dispatch:
     inputs:
@@ -467,7 +464,7 @@ jobs:
     needs: generate-matrix
     if: ${{ needs.generate-matrix.outputs.run-redhat == 'true' }}
     runs-on: ubuntu-24.04
-    container: ${{ env.DEFAULT_BASE_IMAGE }}
+    container: ghcr.io/vados-dev/nginx-custom-builder/centos-10:lts
     strategy:
       fail-fast: false
       matrix: ${{fromJson(needs.generate-matrix.outputs.matrix-redhat)}}
